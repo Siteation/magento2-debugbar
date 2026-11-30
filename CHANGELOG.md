@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]: https://github.com/Siteation/magento2-debugbar/compare/1.6.0...main
 
+### Changed
+
+- The user guide explains how the bar and Varnish work together. While the bar is on, Varnish caches nothing, and a
+  page cached before it was switched on needs a `cache:clean full_page`.
+
 ## [1.6.0] - 2026-11-20
 
 [1.6.0]: https://github.com/Siteation/magento2-debugbar/compare/1.5.3...1.6.0

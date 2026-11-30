@@ -597,6 +597,30 @@ map the root:
 bin/magento config:set siteation_debugbar/general/editor_path_map '/var/www/html:/Users/you/dev/shop'
 ```
 
+## Behind Varnish
+
+The bar works behind Varnish, at the cost of Varnish itself. Without a key every request from
+a local or private address gets the bar, and the address Varnish connects from is one. A page
+with the bar is marked `no-store`, so Varnish passes it to Magento instead of caching it, and
+every page you open carries a bar. While the bar is on, nothing is cached.
+
+A page Varnish cached before you switched the bar on is still served from the cache, without a
+bar. Clean the full page cache after switching it on, which purges Varnish too:
+
+```
+bin/magento cache:clean full_page
+```
+
+The [Page cache](#page-cache) section still tells you whether Magento offered a page to Varnish
+as cacheable, and every reason it was not. To see real Varnish hits, switch the bar off:
+
+```
+bin/magento config:set siteation_debugbar/general/enabled 0
+```
+
+With a key set, requests without it are ordinary visitors and Varnish caches them as usual.
+Your own requests may then be served a cached page without a bar.
+
 ## Debugging a live site
 
 The configuration switch covers the whole store, which on a live site is the wrong shape: it
@@ -758,10 +782,10 @@ the allowlist, and outside developer mode is a key set and presented. A response
 profiled carries `X-Siteation-DebugBar-Profile` even when it cannot carry a bar, so the
 header tells you which half is failing.
 
-**No bar behind Varnish.** A Varnish hit never reaches PHP, so no profile is written on
-ordinary catalog and CMS pages. You will see the bar on pass-through pages: customer,
-checkout, POSTs. Magento's built in full page cache is different: `launch()` still runs and
-the bar is injected over the cached body.
+**No bar behind Varnish.** The page was cached before the bar was switched on. Run
+`bin/magento cache:clean full_page`; see [Behind Varnish](#behind-varnish). Magento's built in
+full page cache is different: `launch()` still runs and the bar is injected over the cached
+body.
 
 **The bar looks stale after a module update.** Static asset URLs carry the built file's
 mtime, so a hard reload is enough.
