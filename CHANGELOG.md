@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]: https://github.com/Siteation/magento2-debugbar/compare/1.6.0...main
 
+### Added
+
+- A "Testing Varnish locally" section in the user guide. Set a key in developer mode, and the browser holding it gets
+  the bar while other requests are cached by Varnish as usual.
+
 ### Fixed
 
 - Behind Varnish, a storefront page with the bar now has its own full page cache entry. The bar adds a value to

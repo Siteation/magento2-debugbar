@@ -597,6 +597,34 @@ map the root:
 bin/magento config:set siteation_debugbar/general/editor_path_map '/var/www/html:/Users/you/dev/shop'
 ```
 
+## Testing Varnish locally
+
+A Varnish hit never reaches PHP, so it can never carry a bar. Testing your VCL, cache tags or
+hole punching therefore needs two kinds of request side by side: yours with the bar, and a
+visitor's that Varnish may cache. Without a key every request from a local or private address
+gets the bar, the address Varnish connects from is one, and so nothing is ever cached.
+
+Set a key, in developer mode as anywhere else, and the two kinds come apart:
+
+```
+bin/magento config:set siteation_debugbar/general/access_key "$(openssl rand -hex 32)"
+open "https://your-store.test/?siteation_debugbar_key=<key>"
+```
+
+The browser that opened the link holds the key cookie and gets the bar. A private window, a
+second browser or `curl` without the key is a visitor, and Varnish caches and serves it as it
+would on a live site.
+
+The two do not share a cache entry. A storefront page with the bar adds a value to Magento's
+HTTP context, so it carries its own `X-Magento-Vary` cookie, and Varnish hashes it apart from
+the visitors' page. Your requests always reach PHP, because a page with the bar is never stored,
+and they do not touch the visitors' entry, so a hit you test for in the private window stays a
+hit while you debug in the other one.
+
+The vary cookie is set by PHP, so the first request of a browser that only holds the key cookie
+can still be a hit without a bar. The `?siteation_debugbar_key=` link sets both cookies, as
+does any page that passes through Varnish, such as the cart.
+
 ## Debugging a live site
 
 The configuration switch covers the whole store, which on a live site is the wrong shape: it
@@ -653,9 +681,6 @@ Two more things follow from a key being set:
 - **Any response carrying a bar or a profile id is marked `no-store`** and stripped of its
   `X-Magento-Tags`, so Varnish and any CDN refuse to keep it. A page with your bar in it is
   one developer's view of one request and must never reach a second person.
-- **A storefront page with the bar is cached apart.** It adds a value to Magento's HTTP context,
-  so it carries its own `X-Magento-Vary` cookie and its own full page cache entry. Visitors
-  without the bar keep their cached copy, and you are not served theirs.
 
 An IP allowlist can be combined with the key. By default the address the module trusts is
 `REMOTE_ADDR`, never a forwarded header, because an allowlist that trusts a client supplied
@@ -761,17 +786,12 @@ the allowlist, and outside developer mode is a key set and presented. A response
 profiled carries `X-Siteation-DebugBar-Profile` even when it cannot carry a bar, so the
 header tells you which half is failing.
 
-**No bar behind Varnish.** A page with the bar has its own cache entry, picked by the
-`X-Magento-Vary` cookie, and that entry is never stored, so it always reaches PHP. The cookie
-is set by PHP, though, so a browser that only holds the key cookie can still get a Varnish hit
-without a bar. Open a page with `?siteation_debugbar_key=` (the redirect sets both cookies) or
-any page that passes through, such as the cart, and the next pages carry the bar.
+**No bar behind Varnish.** The page was a Varnish hit, which never reaches PHP. Open it with
+`?siteation_debugbar_key=` so the browser gets the vary cookie as well as the key; see
+[Testing Varnish locally](#testing-varnish-locally).
 
-**Nothing is cached behind Varnish.** Without a key, every request from a local or private
-address gets the bar, and the address Varnish connects from is one. Set a key: requests
-without it are ordinary visitors and Varnish caches them as usual. Magento's built in full
-page cache is not affected either way, `launch()` still runs and the bar is injected over the
-cached body.
+**Nothing is cached behind Varnish.** No key is set, so every local request gets the bar. See
+[Testing Varnish locally](#testing-varnish-locally).
 
 **The bar looks stale after a module update.** Static asset URLs carry the built file's
 mtime, so a hard reload is enough.
