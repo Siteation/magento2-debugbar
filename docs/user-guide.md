@@ -599,27 +599,27 @@ bin/magento config:set siteation_debugbar/general/editor_path_map '/var/www/html
 
 ## Behind Varnish
 
-The bar works behind Varnish, at the cost of Varnish itself. Without a key every request from
-a local or private address gets the bar, and the address Varnish connects from is one. A page
-with the bar is marked `no-store`, so Varnish passes it to Magento instead of caching it, and
-every page you open carries a bar. While the bar is on, nothing is cached.
-
-A page Varnish cached before you switched the bar on is still served from the cache, without a
-bar. Clean the full page cache after switching it on, which purges Varnish too:
+Switch the store to Magento's built in full page cache while you use the bar. It still caches,
+the bar is injected over a cached page, and the [Page cache](#page-cache) section can tell you
+the page was served from the cache:
 
 ```
+bin/magento config:set system/full_page_cache/caching_application 1
 bin/magento cache:clean full_page
 ```
 
-The [Page cache](#page-cache) section still tells you whether Magento offered a page to Varnish
-as cacheable, and every reason it was not. To see real Varnish hits, switch the bar off:
+Varnish gains nothing with the bar on. Without a key every request from a local or private
+address gets the bar, and the address Varnish connects from is one. A page with the bar is
+marked `no-store`, so Varnish passes every request to Magento and caches nothing. A page it
+cached before the bar was switched on is still served from the cache, without a bar.
+
+To test Varnish itself, switch the bar off and Varnish back on:
 
 ```
 bin/magento config:set siteation_debugbar/general/enabled 0
+bin/magento config:set system/full_page_cache/caching_application 2
+bin/magento cache:clean full_page
 ```
-
-With a key set, requests without it are ordinary visitors and Varnish caches them as usual.
-Your own requests may then be served a cached page without a bar.
 
 ## Debugging a live site
 
@@ -782,10 +782,8 @@ the allowlist, and outside developer mode is a key set and presented. A response
 profiled carries `X-Siteation-DebugBar-Profile` even when it cannot carry a bar, so the
 header tells you which half is failing.
 
-**No bar behind Varnish.** The page was cached before the bar was switched on. Run
-`bin/magento cache:clean full_page`; see [Behind Varnish](#behind-varnish). Magento's built in
-full page cache is different: `launch()` still runs and the bar is injected over the cached
-body.
+**No bar behind Varnish.** The page was cached by Varnish before the bar was switched on.
+Switch to the built in full page cache; see [Behind Varnish](#behind-varnish).
 
 **The bar looks stale after a module update.** Static asset URLs carry the built file's
 mtime, so a hard reload is enough.
