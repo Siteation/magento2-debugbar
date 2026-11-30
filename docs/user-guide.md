@@ -653,6 +653,9 @@ Two more things follow from a key being set:
 - **Any response carrying a bar or a profile id is marked `no-store`** and stripped of its
   `X-Magento-Tags`, so Varnish and any CDN refuse to keep it. A page with your bar in it is
   one developer's view of one request and must never reach a second person.
+- **A storefront page with the bar is cached apart.** It adds a value to Magento's HTTP context,
+  so it carries its own `X-Magento-Vary` cookie and its own full page cache entry. Visitors
+  without the bar keep their cached copy, and you are not served theirs.
 
 An IP allowlist can be combined with the key. By default the address the module trusts is
 `REMOTE_ADDR`, never a forwarded header, because an allowlist that trusts a client supplied
@@ -758,10 +761,17 @@ the allowlist, and outside developer mode is a key set and presented. A response
 profiled carries `X-Siteation-DebugBar-Profile` even when it cannot carry a bar, so the
 header tells you which half is failing.
 
-**No bar behind Varnish.** A Varnish hit never reaches PHP, so no profile is written on
-ordinary catalog and CMS pages. You will see the bar on pass-through pages: customer,
-checkout, POSTs. Magento's built in full page cache is different: `launch()` still runs and
-the bar is injected over the cached body.
+**No bar behind Varnish.** A page with the bar has its own cache entry, picked by the
+`X-Magento-Vary` cookie, and that entry is never stored, so it always reaches PHP. The cookie
+is set by PHP, though, so a browser that only holds the key cookie can still get a Varnish hit
+without a bar. Open a page with `?siteation_debugbar_key=` (the redirect sets both cookies) or
+any page that passes through, such as the cart, and the next pages carry the bar.
+
+**Nothing is cached behind Varnish.** Without a key, every request from a local or private
+address gets the bar, and the address Varnish connects from is one. Set a key: requests
+without it are ordinary visitors and Varnish caches them as usual. Magento's built in full
+page cache is not affected either way, `launch()` still runs and the bar is injected over the
+cached body.
 
 **The bar looks stale after a module update.** Static asset URLs carry the built file's
 mtime, so a hard reload is enough.

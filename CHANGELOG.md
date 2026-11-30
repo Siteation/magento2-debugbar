@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]: https://github.com/Siteation/magento2-debugbar/compare/1.6.0...main
 
+### Fixed
+
+- Behind Varnish, a storefront page with the bar now has its own full page cache entry. The bar adds a value to
+  Magento's HTTP context, so the page gets its own `X-Magento-Vary` cookie. A developer holding the key is no longer
+  served the visitors' cached page without a bar, and a debugged request no longer makes the visitors' entry
+  unstorable for two minutes.
+
 ## [1.6.0] - 2026-11-20
 
 [1.6.0]: https://github.com/Siteation/magento2-debugbar/compare/1.5.3...1.6.0

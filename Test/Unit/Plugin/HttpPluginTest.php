@@ -6,8 +6,10 @@ namespace Siteation\DebugBar\Test\Unit\Plugin;
 
 use Magento\Framework\App\Area;
 use Magento\Framework\App\Http as AppHttp;
+use Magento\Framework\App\Http\Context as HttpContext;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\HTTP\PhpEnvironment\Response;
+use Magento\Framework\Serialize\Serializer\Json;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -350,6 +352,36 @@ class HttpPluginTest extends TestCase
         return $response;
     }
 
+    #[Test]
+    public function aStorefrontPageWithTheBarIsCachedApart(): void
+    {
+        $context = $this->httpContext();
+
+        $this->launch($this->plugin(httpContext: $context));
+
+        $this->assertSame([HttpPlugin::CONTEXT_KEY => 1], $context->getData());
+    }
+
+    #[Test]
+    public function aPageWithoutTheBarSharesTheCache(): void
+    {
+        $context = $this->httpContext();
+
+        $this->launch($this->plugin(eligible: false, httpContext: $context));
+
+        $this->assertSame([], $context->getData());
+    }
+
+    #[Test]
+    public function theAdminHasNoPageCacheToVary(): void
+    {
+        $context = $this->httpContext();
+
+        $this->launch($this->plugin(area: Area::AREA_ADMINHTML, httpContext: $context));
+
+        $this->assertSame([], $context->getData());
+    }
+
     private function plugin(
         bool $eligible = true,
         ?ProfileManager $manager = null,
@@ -357,7 +389,8 @@ class HttpPluginTest extends TestCase
         ?AccessKey $accessKey = null,
         ?LoggerInterface $logger = null,
         ?HttpRequest $request = null,
-        string $area = Area::AREA_FRONTEND
+        string $area = Area::AREA_FRONTEND,
+        ?HttpContext $httpContext = null
     ): HttpPlugin {
         $eligibility = $this->createStub(RequestEligibility::class);
         $eligibility->method('allows')->willReturn($eligible);
@@ -371,8 +404,14 @@ class HttpPluginTest extends TestCase
             $this->createStub(BarInjector::class),
             new Response(),
             $request ?? $this->request('/'),
-            $logger ?? $this->createStub(LoggerInterface::class)
+            $logger ?? $this->createStub(LoggerInterface::class),
+            $httpContext ?? $this->httpContext()
         );
+    }
+
+    private function httpContext(): HttpContext
+    {
+        return new HttpContext([], [], new Json());
     }
 
     private function request(string $uri, bool $get = true, bool $ajax = false): HttpRequest

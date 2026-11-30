@@ -7,6 +7,7 @@ namespace Siteation\DebugBar\Plugin\App;
 use Closure;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\Http as AppHttp;
+use Magento\Framework\App\Http\Context as HttpContext;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\HttpInterface as HttpResponse;
 use Magento\Framework\App\ResponseInterface;
@@ -41,6 +42,8 @@ use Throwable;
  */
 class HttpPlugin
 {
+    public const CONTEXT_KEY = 'siteation_debugbar';
+
     public function __construct(
         private readonly RequestEligibility $eligibility,
         private readonly AccessKey $accessKey,
@@ -49,7 +52,8 @@ class HttpPlugin
         private readonly BarInjector $injector,
         private readonly ResponseInterface $response,
         private readonly HttpRequest $request,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly HttpContext $httpContext
     ) {
     }
 
@@ -69,6 +73,8 @@ class HttpPlugin
         if (!$allowed) {
             return $proceed();
         }
+
+        $this->varyFromSharedCache();
 
         try {
             $this->manager->begin();
@@ -133,6 +139,26 @@ class HttpPlugin
         }
 
         return $response;
+    }
+
+    /**
+     * Gives a page with the bar its own full page cache entry.
+     *
+     * The value ends up in the X-Magento-Vary cookie, which the built-in cache and Magento's
+     * Varnish configuration both hash on. Without it a debugged request shares its entry with
+     * every visitor: behind Varnish it is served the cached page without a bar, and its no-store
+     * answer makes that shared entry unstorable for everyone for two minutes. The storefront
+     * only, the admin and the APIs have no full page cache to vary.
+     */
+    private function varyFromSharedCache(): void
+    {
+        try {
+            if ($this->eligibility->area() === Area::AREA_FRONTEND) {
+                $this->httpContext->setValue(self::CONTEXT_KEY, 1, 0);
+            }
+        } catch (Throwable $exception) {
+            $this->log('could not vary the page cache', $exception);
+        }
     }
 
     /**
