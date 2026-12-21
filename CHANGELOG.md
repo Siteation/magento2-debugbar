@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The user guide recommends Magento's built in full page cache over Varnish while the bar is on. Varnish caches nothing
-  while the bar is on, and a page it cached before hides the bar.
+- The user guide recommends Magento's built in full page cache over Varnish while the bar is on, and cleans the cache
+  before switching so a page Varnish cached earlier cannot hide the bar.
 
 ## [1.6.0] - 2026-11-20
 

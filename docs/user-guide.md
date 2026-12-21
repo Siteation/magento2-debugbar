@@ -599,21 +599,28 @@ bin/magento config:set siteation_debugbar/general/editor_path_map '/var/www/html
 
 ## Behind Varnish
 
-Switch the store to Magento's built in full page cache while you use the bar. It still caches,
-the bar is injected over a cached page, and the [Page cache](#page-cache) section can tell you
-the page was served from the cache:
+On a development store (developer mode, no access key, `trusted_proxies` empty) switch to
+Magento's built in full page cache while you use the bar. It still caches, the bar is injected
+over a cached page, and the [Page cache](#page-cache) section can tell you the page was served
+from the cache. Clean the cache before switching: `cache:clean full_page` only purges Varnish
+while Varnish is the configured application.
 
 ```
-bin/magento config:set system/full_page_cache/caching_application 1
 bin/magento cache:clean full_page
+bin/magento config:set system/full_page_cache/caching_application 1
 ```
 
-Varnish gains nothing with the bar on. Without a key every request from a local or private
-address gets the bar, and the address Varnish connects from is one. A page with the bar is
-marked `no-store`, so Varnish passes every request to Magento and caches nothing. A page it
-cached before the bar was switched on is still served from the cache, without a bar.
+Varnish gains nothing in that setup. Every request from a local or private address gets the
+bar, and the address Varnish connects from is one. A page with the bar is marked `no-store`,
+so Varnish passes every request to Magento and caches nothing. A page it cached before the bar
+was switched on is still served from the cache, without a bar, until it is purged.
 
-To test Varnish itself, switch the bar off and Varnish back on:
+With a key set, or with Varnish named in `trusted_proxies`, not every request gets the bar.
+Varnish caches the pages the others get and serves them to you as a hit, without a bar,
+because it does not vary on the key. Use the built in cache there too.
+
+To test Varnish itself, switch the bar off and Varnish back on. Clean after switching, so the
+purge reaches Varnish:
 
 ```
 bin/magento config:set siteation_debugbar/general/enabled 0
@@ -782,8 +789,12 @@ the allowlist, and outside developer mode is a key set and presented. A response
 profiled carries `X-Siteation-DebugBar-Profile` even when it cannot carry a bar, so the
 header tells you which half is failing.
 
-**No bar behind Varnish.** The page was cached by Varnish before the bar was switched on.
-Switch to the built in full page cache; see [Behind Varnish](#behind-varnish).
+**No bar behind Varnish.** Either the page was cached by Varnish before the bar was switched
+on, or a key or `trusted_proxies` is set and the page was cached from a request without the
+bar. A Varnish hit never reaches PHP, so no profile is written; you will only see the bar on
+pass-through pages: customer, checkout, POSTs. Magento's built in full page cache is
+different: `launch()` still runs and the bar is injected over the cached body. See
+[Behind Varnish](#behind-varnish).
 
 **The bar looks stale after a module update.** Static asset URLs carry the built file's
 mtime, so a hard reload is enough.
