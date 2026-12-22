@@ -120,11 +120,6 @@ class BarInjector
     }
 
     /**
-     * X-Magento-Tags goes with it: Magento's own Varnish configuration decides a response is
-     * cacheable by the presence of that header, so leaving it would leave the decision to a
-     * rule that never heard of this module.
-     */
-    /**
      * @param array<string, mixed> $profile
      */
     private function label(array $profile): ?string
@@ -138,6 +133,11 @@ class BarInjector
         return trim(sprintf('%s %s', $magewire['component'], $magewire['action'] ?? ''));
     }
 
+    /**
+     * X-Magento-Tags goes with it: Magento's own Varnish configuration decides a response is
+     * cacheable by the presence of that header, so leaving it would leave the decision to a
+     * rule that never heard of this module.
+     */
     private function refuseSharing(HttpResponse $response): void
     {
         // The same directives Magento's own setNoCacheHeaders() sends, and deliberately not
